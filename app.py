@@ -1,3 +1,4 @@
+
 import os
 import json
 import hmac
@@ -148,8 +149,6 @@ def verify_init_data(raw):
             for key, value in sorted(data.items())
         )
 
-        # Correct Telegram WebApp HMAC:
-        # key = bot token, message = "WebAppData"
         secret_key = hmac.new(
             BOT_TOKEN.encode(),
             b"WebAppData",
@@ -718,7 +717,6 @@ def toggle_invite():
 
 if bot:
 
-    @bot.message_handler(commands=["start"])
     def start(message):
         log.info(
             "START HANDLER ENTERED: user=%s text=%r",
@@ -729,13 +727,6 @@ if bot:
         try:
             parts = (message.text or "").split(maxsplit=1)
             code = parts[1].strip() if len(parts) > 1 else ""
-
-            if not WEBAPP_URL:
-                bot.send_message(
-                    message.chat.id,
-                    "Ошибка: WEBAPP_URL не настроен."
-                )
-                return
 
             url = WEBAPP_URL
 
@@ -792,15 +783,28 @@ def webhook():
         )
 
         if update.message:
+            message = update.message
+            message_text = message.text or ""
+
             log.info(
                 "MESSAGE RECEIVED: user=%s text=%r",
-                update.message.from_user.id,
-                update.message.text
+                message.from_user.id,
+                message_text
             )
 
-        # Official pyTelegramBotAPI update dispatcher.
-        # It invokes the registered /start handler.
-        bot.process_new_updates([update])
+            command = (
+                message_text.split(maxsplit=1)[0].split("@")[0]
+                if message_text else ""
+            )
+
+            if command == "/start":
+                log.info("DIRECT START HANDLER CALL")
+                start(message)
+            else:
+                bot.process_new_updates([update])
+
+        else:
+            bot.process_new_updates([update])
 
         return "OK", 200
 
