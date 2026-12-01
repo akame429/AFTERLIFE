@@ -1,4 +1,3 @@
-
 import os
 import json
 import hmac
@@ -8,18 +7,24 @@ import secrets
 import sqlite3
 import logging
 from pathlib import Path
+from contextlib import contextmanager
 from urllib.parse import parse_qsl, quote
 from functools import wraps
 
 from flask import Flask, request, jsonify, render_template
 import telebot
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
 log = logging.getLogger("afterlife")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
-WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+BOT_USERNAME = os.getenv("BOT_USERNAME", "AfterllfeBot").lstrip("@")
+WEBAPP_URL = os.getenv(
+    "WEBAPP_URL", "https://afterlife-taag.onrender.com"
+).rstrip("/")
 DATABASE = os.getenv("DATABASE_PATH", "/tmp/afterlife.db")
 
 OWNER_ID = 9160182053
@@ -33,10 +38,19 @@ bot = telebot.TeleBot(BOT_TOKEN) if BOT_TOKEN else None
 
 # DATABASE
 
+@contextmanager
 def db():
-    con = sqlite3.connect(DATABASE)
+    con = sqlite3.connect(DATABASE, timeout=30)
     con.row_factory = sqlite3.Row
-    return con
+    con.execute("PRAGMA busy_timeout=30000")
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 
 def init_db():
@@ -89,11 +103,16 @@ def init_db():
 
         con.execute("""
             INSERT OR IGNORE INTO players
-            (id, username, name, level, xp, coins, faction, bio, created, last_seen)
+            (id, username, name, level, xp, coins, faction,
+             bio, created, last_seen)
             VALUES (?, ?, ?, 1, 0, 2500, 'VOID', ?, ?, ?)
         """, (
-            OWNER_ID, OWNER_USERNAME, "AKAME",
-            "Создатель AFTERLIFE.", now, now
+            OWNER_ID,
+            OWNER_USERNAME,
+            "AKAME",
+            "Создатель AFTERLIFE.",
+            now,
+            now
         ))
 
         con.execute("""
@@ -114,33 +133,44 @@ def verify_init_data(raw):
 
     try:
         data = dict(parse_qsl(raw, keep_blank_values=True))
-        received = data.pop("hash", "")
-        auth_date = int(data.get("auth_date", "0"))
+        received_hash = data.pop("hash", "")
 
-        if not received or abs(time.time() - auth_date) > 86400:
+        if not received_hash:
             return None
 
-        check = "\n".join(
-            f"{k}={v}" for k, v in sorted(data.items())
+        auth_date = int(data.get("auth_date", "0"))
+
+        if auth_date <= 0 or abs(time.time() - auth_date) > 86400:
+            return None
+
+        check_string = "\n".join(
+            f"{key}={value}"
+            for key, value in sorted(data.items())
         )
 
-        secret = hmac.new(
-            b"WebAppData",
+        # Correct Telegram WebApp HMAC:
+        # key = bot token, message = "WebAppData"
+        secret_key = hmac.new(
             BOT_TOKEN.encode(),
+            b"WebAppData",
             hashlib.sha256
         ).digest()
 
-        expected = hmac.new(
-            secret,
-            check.encode(),
+        calculated_hash = hmac.new(
+            secret_key,
+            check_string.encode(),
             hashlib.sha256
         ).hexdigest()
 
-        if not hmac.compare_digest(expected, received):
+        if not hmac.compare_digest(calculated_hash, received_hash):
             return None
 
         user = json.loads(data.get("user", "{}"))
-        return user if user.get("id") else None
+
+        if not user.get("id"):
+            return None
+
+        return user
 
     except Exception:
         log.exception("Telegram authentication error")
@@ -148,9 +178,8 @@ def verify_init_data(raw):
 
 
 def current_user():
-    user = verify_init_data(
-        request.headers.get("X-Telegram-Init-Data", "")
-    )
+    raw = request.headers.get("X-Telegram-Init-Data", "")
+    user = verify_init_data(raw)
 
     if not user and os.getenv("ALLOW_DEV_USER") == "1":
         user = {
@@ -168,7 +197,10 @@ def auth_required(fn):
         user = current_user()
 
         if not user:
-            return jsonify(error="Открой AFTERLIFE через Telegram"), 401
+            return jsonify(
+                ok=False,
+                error="Открой AFTERLIFE через Telegram"
+            ), 401
 
         request.tg_user = user
         return fn(*args, **kwargs)
@@ -186,7 +218,8 @@ def is_owner(user=None):
 def player_row(uid):
     with db() as con:
         return con.execute(
-            "SELECT * FROM players WHERE id=?", (uid,)
+            "SELECT * FROM players WHERE id=?",
+            (uid,)
         ).fetchone()
 
 
@@ -196,14 +229,16 @@ def ensure_player(user):
 
     with db() as con:
         row = con.execute(
-            "SELECT id FROM players WHERE id=?", (uid,)
+            "SELECT id FROM players WHERE id=?",
+            (uid,)
         ).fetchone()
 
         if not row:
             return False
 
         con.execute("""
-            UPDATE players SET username=?, name=?, last_seen=?
+            UPDATE players
+            SET username=?, name=?, last_seen=?
             WHERE id=?
         """, (
             user.get("username", ""),
@@ -218,33 +253,41 @@ def ensure_player(user):
 def player_data(uid):
     with db() as con:
         p = con.execute(
-            "SELECT * FROM players WHERE id=?", (uid,)
+            "SELECT * FROM players WHERE id=?",
+            (uid,)
         ).fetchone()
 
         if not p:
             return None
 
         done = [
-            r["mission_id"] for r in con.execute(
+            r["mission_id"]
+            for r in con.execute(
                 "SELECT mission_id FROM completed WHERE player_id=?",
                 (uid,)
             )
         ]
 
         items = [
-            r["item_id"] for r in con.execute(
+            r["item_id"]
+            for r in con.execute(
                 "SELECT item_id FROM inventory WHERE player_id=?",
                 (uid,)
             )
         ]
 
         rank = con.execute("""
-            SELECT COUNT(*)+1 n FROM players
+            SELECT COUNT(*)+1 AS n
+            FROM players
             WHERE level>? OR (level=? AND xp>?)
-        """, (p["level"], p["level"], p["xp"])).fetchone()["n"]
+        """, (
+            p["level"],
+            p["level"],
+            p["xp"]
+        )).fetchone()["n"]
 
-        d = dict(p)
-        d.update(
+        result = dict(p)
+        result.update(
             user_id=uid,
             first_name=p["name"],
             completed=done,
@@ -253,7 +296,7 @@ def player_data(uid):
             is_admin=(uid == OWNER_ID)
         )
 
-        return d
+        return result
 
 
 def response_player(uid):
@@ -273,7 +316,11 @@ def home():
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok", app="AFTERLIFE")
+    return jsonify(
+        status="ok",
+        app="AFTERLIFE",
+        bot_configured=bool(BOT_TOKEN)
+    )
 
 
 # ENTER
@@ -291,40 +338,52 @@ def enter():
         ensure_player(user)
         return response_player(uid)
 
-    code = (request.json or {}).get("invite", "").strip().upper()
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("invite", "")).strip().upper()
 
-    with db() as con:
-        inv = con.execute("""
-            SELECT * FROM invites
-            WHERE code=? AND active=1 AND uses_left>0
-        """, (code,)).fetchone()
+    if not code:
+        return jsonify(error="Нужен код приглашения"), 403
 
-        if not inv:
-            return jsonify(error="Нужен действующий код приглашения"), 403
+    now = int(time.time())
 
-        now = int(time.time())
+    try:
+        with db() as con:
+            inv = con.execute("""
+                SELECT * FROM invites
+                WHERE code=? AND active=1 AND uses_left>0
+            """, (code,)).fetchone()
 
-        con.execute("""
-            INSERT INTO players
-            (id, username, name, created, last_seen)
-            VALUES (?, ?, ?, ?, ?)
-        """, (
-            uid,
-            user.get("username", ""),
-            user.get("first_name", "Player"),
-            now,
-            now
-        ))
+            if not inv:
+                return jsonify(
+                    error="Недействительный код приглашения"
+                ), 403
 
-        con.execute(
-            "UPDATE invites SET uses_left=uses_left-1 WHERE code=?",
-            (code,)
-        )
+            con.execute("""
+                INSERT INTO players
+                (id, username, name, created, last_seen)
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                uid,
+                user.get("username", ""),
+                user.get("first_name", "Player"),
+                now,
+                now
+            ))
 
-        con.execute(
-            "INSERT INTO redemptions VALUES(?,?,?)",
-            (uid, code, now)
-        )
+            con.execute("""
+                UPDATE invites
+                SET uses_left=uses_left-1
+                WHERE code=? AND uses_left>0
+            """, (code,))
+
+            con.execute(
+                "INSERT INTO redemptions VALUES(?,?,?)",
+                (uid, code, now)
+            )
+
+    except sqlite3.IntegrityError:
+        if not player_row(uid):
+            return jsonify(error="Не удалось создать профиль"), 500
 
     return response_player(uid)
 
@@ -360,6 +419,9 @@ def grant_xp(con, uid, xp):
         (uid,)
     ).fetchone()
 
+    if not p:
+        return
+
     level = p["level"]
     points = p["xp"]
 
@@ -377,7 +439,7 @@ def grant_xp(con, uid, xp):
 @auth_required
 def mission():
     uid = int(request.tg_user["id"])
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     mid = data.get("key") or data.get("id")
 
     if mid not in MISSIONS:
@@ -389,6 +451,12 @@ def mission():
             WHERE player_id=? AND mission_id=?
         """, (uid, mid)).fetchone():
             return jsonify(error="Уже выполнено"), 409
+
+        if not con.execute(
+            "SELECT 1 FROM players WHERE id=?",
+            (uid,)
+        ).fetchone():
+            return jsonify(error="Нет профиля"), 403
 
         name, coins, xp = MISSIONS[mid]
         now = int(time.time())
@@ -414,7 +482,7 @@ def mission():
 @auth_required
 def faction():
     uid = int(request.tg_user["id"])
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     name = data.get("faction") or data.get("name")
 
     if name not in ("VOID", "REBORN", "ECLIPSE"):
@@ -466,11 +534,15 @@ SHOP = {
 @auth_required
 def shop():
     uid = int(request.tg_user["id"])
+
+    if not player_row(uid):
+        return jsonify(error="Нет профиля"), 403
+
     inventory = (player_data(uid) or {}).get("inventory", [])
 
     return jsonify(items=[
-        dict(id=k, **v, owned=k in inventory)
-        for k, v in SHOP.items()
+        dict(id=key, **value, owned=key in inventory)
+        for key, value in SHOP.items()
     ])
 
 
@@ -478,7 +550,8 @@ def shop():
 @auth_required
 def buy():
     uid = int(request.tg_user["id"])
-    item = (request.json or {}).get("id")
+    data = request.get_json(silent=True) or {}
+    item = data.get("id")
 
     if item not in SHOP:
         return jsonify(error="Предмет не найден"), 404
@@ -549,18 +622,22 @@ def admin():
 
     with db() as con:
         total = con.execute(
-            "SELECT COUNT(*) n FROM players"
+            "SELECT COUNT(*) AS n FROM players"
         ).fetchone()["n"]
 
         invites = [
-            dict(r) for r in con.execute(
-                "SELECT * FROM invites ORDER BY created DESC LIMIT 30"
-            )
+            dict(row)
+            for row in con.execute("""
+                SELECT * FROM invites
+                ORDER BY created DESC LIMIT 30
+            """)
         ]
 
         people = [
-            dict(r) for r in con.execute("""
-                SELECT id,name,username,level,coins,faction,last_seen
+            dict(row)
+            for row in con.execute("""
+                SELECT id,name,username,level,coins,
+                       faction,last_seen
                 FROM players
                 ORDER BY last_seen DESC LIMIT 50
             """)
@@ -580,11 +657,14 @@ def make_invite():
     if not is_owner():
         return jsonify(error="Доступ запрещён"), 403
 
-    uses = max(
-        1,
-        min(1000, int((request.json or {}).get("uses", 1)))
-    )
+    data = request.get_json(silent=True) or {}
 
+    try:
+        uses = int(data.get("uses", 1))
+    except (TypeError, ValueError):
+        uses = 1
+
+    uses = max(1, min(1000, uses))
     code = "AF-" + secrets.token_hex(3).upper()
 
     with db() as con:
@@ -600,7 +680,7 @@ def make_invite():
         ))
 
     link = (
-        f"https://t.me/{BOT_USERNAME}?start={code}"
+        f"https://t.me/{BOT_USERNAME}?start={quote(code)}"
         if BOT_USERNAME else code
     )
 
@@ -618,85 +698,49 @@ def toggle_invite():
     if not is_owner():
         return jsonify(error="Доступ запрещён"), 403
 
-    code = (request.json or {}).get("code", "")
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code", "")).strip().upper()
 
     with db() as con:
-        con.execute("""
+        cur = con.execute("""
             UPDATE invites
             SET active=CASE active WHEN 1 THEN 0 ELSE 1 END
             WHERE code=?
         """, (code,))
 
+        if cur.rowcount == 0:
+            return jsonify(error="Приглашение не найдено"), 404
+
     return jsonify(ok=True)
 
 
-# TELEGRAM WEBHOOK
-
-@app.post("/telegram/webhook")
-def webhook():
-    if not bot:
-        log.error("BOT_TOKEN is empty")
-        return "Bot token missing", 503
-
-    try:
-        raw = request.get_data(as_text=True)
-        data = json.loads(raw)
-
-        log.info("TELEGRAM UPDATE RECEIVED")
-
-        update = telebot.types.Update.de_json(data)
-
-        if update.message:
-            log.info(
-                "MESSAGE RECEIVED: user=%s text=%r",
-                update.message.from_user.id,
-                update.message.text
-            )
-            bot.process_new_messages([update.message])
-
-        elif update.edited_message:
-            bot.process_new_edited_messages(
-                [update.edited_message]
-            )
-
-        elif update.callback_query:
-            bot.process_new_callback_query(
-                [update.callback_query]
-            )
-
-        return "OK", 200
-
-    except Exception:
-        log.exception("WEBHOOK PROCESSING FAILED")
-        return "ERROR", 500
-
-
-# TELEGRAM /START HANDLER
+# TELEGRAM /START
 
 if bot:
 
     @bot.message_handler(commands=["start"])
     def start(message):
-        try:
-            log.info(
-                "START HANDLER ENTERED: user=%s",
-                message.from_user.id
-            )
+        log.info(
+            "START HANDLER ENTERED: user=%s text=%r",
+            message.from_user.id,
+            message.text
+        )
 
+        try:
             parts = (message.text or "").split(maxsplit=1)
             code = parts[1].strip() if len(parts) > 1 else ""
 
             if not WEBAPP_URL:
-                bot.reply_to(
-                    message,
-                    "Ошибка: WEBAPP_URL не настроен в Render."
+                bot.send_message(
+                    message.chat.id,
+                    "Ошибка: WEBAPP_URL не настроен."
                 )
                 return
 
             url = WEBAPP_URL
 
             if code:
-                url += "?invite=" + quote(code)
+                url += "?invite=" + quote(code, safe="")
 
             markup = telebot.types.InlineKeyboardMarkup()
 
@@ -723,11 +767,54 @@ if bot:
             log.exception("START HANDLER FAILED")
 
 
+# TELEGRAM WEBHOOK
+
+@app.post("/telegram/webhook")
+def webhook():
+    if not bot:
+        log.error("BOT_TOKEN IS EMPTY")
+        return "Bot token missing", 503
+
+    try:
+        raw = request.get_data(as_text=True)
+
+        if not raw:
+            return "Empty update", 400
+
+        update = telebot.types.Update.de_json(raw)
+
+        if not update:
+            return "Invalid update", 400
+
+        log.info(
+            "TELEGRAM UPDATE RECEIVED: update_id=%s",
+            update.update_id
+        )
+
+        if update.message:
+            log.info(
+                "MESSAGE RECEIVED: user=%s text=%r",
+                update.message.from_user.id,
+                update.message.text
+            )
+
+        # Official pyTelegramBotAPI update dispatcher.
+        # It invokes the registered /start handler.
+        bot.process_new_updates([update])
+
+        return "OK", 200
+
+    except Exception:
+        log.exception("WEBHOOK PROCESSING FAILED")
+        return "Webhook error", 500
+
+
 # BOT CONNECTION
 
 if bot and WEBAPP_URL:
     try:
         me = bot.get_me()
+
         log.info("BOT ACCOUNT: @%s", me.username)
 
         result = bot.set_webhook(
@@ -736,6 +823,15 @@ if bot and WEBAPP_URL:
         )
 
         log.info("WEBHOOK SET RESULT: %s", result)
+
+        webhook_info = bot.get_webhook_info()
+
+        log.info(
+            "WEBHOOK INFO: url=%s pending=%s error=%s",
+            webhook_info.url,
+            webhook_info.pending_update_count,
+            webhook_info.last_error_message
+        )
 
     except Exception:
         log.exception("BOT CONNECTION ERROR")
