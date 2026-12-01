@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08070d"><title>AFTERLIFE</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="ambient"></div>
+<header class="top"><div class="brand">AFTER<span>LIFE</span></div><div class="online"><i></i> SYSTEM ONLINE</div></header>
+<main>
+  <section id="gate" class="panel gate">
+    <div class="eyebrow">WELCOME TO THE OTHER SIDE</div><h1>ТВОЯ ЖИЗНЬ.<br><span>ТВОИ ПРАВИЛА.</span></h1>
+    <p class="muted">Мир начинается за пределами привычного.</p>
+    <label for="invite">КОД ПРИГЛАШЕНИЯ</label><input id="invite" placeholder="AFTERLIFE-••••••" autocomplete="off">
+    <button id="enter">ВОЙТИ В AFTERLIFE <b>↗</b></button><div id="message" class="message">Доступ только по приглашению</div>
+  </section>
+  <section id="app" hidden>
+    <div class="hero panel"><div class="eyebrow">IDENTITY CONFIRMED</div><div class="hero-line"><div><h1 id="playerName">PLAYER</h1><div class="muted" id="playerFaction">FACTION: VOID</div></div><div class="level">LVL <strong id="level">1</strong></div></div>
+      <div class="stats"><div><small>EXPERIENCE</small><b id="xp">0 XP</b></div><div><small>CREDITS</small><b id="coins">0 ◈</b></div></div><div class="progress"><i id="progress"></i></div>
+    </div>
+    <section id="view-home" class="view panel"><div class="eyebrow">YOUR AFTERLIFE</div><h2>Добро пожаловать домой.</h2><p class="muted">Собирай опыт, выбирай сторону и оставь свой след в новом мире.</p><div class="factions"><button class="faction" data-faction="VOID">VOID<small>Тишина и контроль</small></button><button class="faction" data-faction="REBORN">REBORN<small>Перерождение</small></button><button class="faction" data-faction="ECLIPSE">ECLIPSE<small>Сила перемен</small></button></div></section>
+    <section id="view-missions" class="view panel" hidden><div class="eyebrow">PROGRESSION</div><h2>Миссии</h2><div class="mission"><div><b>Первый сигнал</b><small>Подтверди своё присутствие · +50 XP</small></div><button data-mission="first_signal">ЗАБРАТЬ</button></div><div class="mission"><div><b>Тёмный путь</b><small>Сделай следующий шаг · +100 XP</small></div><button data-mission="dark_path">ЗАБРАТЬ</button></div><div class="mission"><div><b>Пробуждение</b><small>Начни новую историю · +150 XP</small></div><button data-mission="awakening">ЗАБРАТЬ</button></div></section>
+    <section id="view-leaderboard" class="view panel" hidden><div class="eyebrow">THE STRONGEST</div><h2>Рейтинг</h2><div id="ranking" class="ranking">Загрузка...</div></section>
+    <section id="view-profile" class="view panel" hidden><div class="eyebrow">CONTROL CENTER</div><h2>Профиль</h2><p class="muted" id="profileInfo"></p><div id="admin" hidden><h3>ADMIN CORE</h3><p class="muted">Панель владельца проекта</p><div id="adminStats"></div><input id="newCode" placeholder="НОВЫЙ КОД"><button id="makeInvite">СОЗДАТЬ ПРИГЛАШЕНИЕ</button></div></section>
+  </section>
+</main>
+<nav id="nav" hidden><button data-tab="home" class="active">⌂<small>Главная</small></button><button data-tab="missions">◇<small>Миссии</small></button><button data-tab="leaderboard">♜<small>Рейтинг</small></button><button data-tab="profile">◉<small>Профиль</small></button></nav>
+<script src="/static/app.js"></script>
+</body></html>
+                                                                                                                                                                                                       
