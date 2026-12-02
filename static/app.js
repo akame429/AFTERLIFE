@@ -1,221 +1,73 @@
-
 const tg = window.Telegram?.WebApp;
-
-if (tg) {
-    tg.ready();
-    tg.expand();
-}
-
+if (tg) { tg.ready(); tg.expand(); }
 const initData = tg?.initData || "";
-
-let player = null;
-let isOwner = false;
-
-const headers = {
-    "Content-Type": "application/json",
-    "X-Telegram-Init-Data": initData
-};
-
 const $ = id => document.getElementById(id);
+let player = null;
+const headers = {"Content-Type":"application/json","X-Telegram-Init-Data":initData};
 
-function message(text) {
-    const el = $("message");
-    if (el) el.textContent = text;
+function showMessage(text){ $("message").textContent = text; }
+async function api(url, options={}) {
+  const response = await fetch(url, {...options, headers:{...headers,...(options.headers||{})}});
+  const data = await response.json().catch(()=>({error:"Сервер вернул некорректный ответ."}));
+  if(!response.ok) throw new Error(data.error || "Ошибка запроса");
+  return data;
 }
-
-async function api(url, opts = {}) {
-    const response = await fetch(url, {
-        ...opts,
-        headers: {
-            ...headers,
-            ...(opts.headers || {})
-        }
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.error || "Ошибка запроса");
-    }
-
-    return data;
+function renderPlayer(){
+  if(!player) return;
+  $("playerName").textContent = (player.first_name || player.username || "PLAYER").toUpperCase();
+  $("playerFaction").textContent = "FACTION: " + player.faction;
+  $("level").textContent = player.level;
+  $("xp").textContent = player.xp + " XP";
+  $("coins").textContent = player.coins + " ◈";
+  $("progress").style.width = (player.xp % 500) / 5 + "%";
 }
-
-function showApp(data) {
-    player = data.player;
-    isOwner = !!data.is_owner;
-
-    $("gate").hidden = true;
-    $("app").hidden = false;
-    $("nav").hidden = false;
-
-    renderPlayer();
-
-    $("profileInfo").textContent =
-        `ID: ${player.user_id} · @${player.username || "unknown"} · Фракция: ${player.faction}`;
-
-    if (isOwner) {
-        $("admin").hidden = false;
-        loadAdmin();
-    }
+async function showApp(data){
+  player = data.player;
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  $("profileInfo").textContent = "ID: " + player.user_id + " · @" + (player.username || "player");
+  renderPlayer();
+  if(data.is_owner){ $("admin").hidden = false; await loadAdmin(); }
 }
-
-function renderPlayer() {
-    const name =
-        player.first_name ||
-        player.username ||
-        "PLAYER";
-
-    $("playerName").textContent = name.toUpperCase();
-    $("playerFaction").textContent =
-        "FACTION: " + (player.faction || "NONE");
-
-    $("level").textContent = player.level;
-    $("xp").textContent = player.xp + " XP";
-    $("coins").textContent = player.coins + " ◈";
-
-    $("progress").style.width =
-        Math.min(100, (player.xp / 500) * 100) + "%";
+async function boot(){
+  const params = new URLSearchParams(location.search);
+  if(params.get("invite")) $("invite").value = params.get("invite");
+  if(!initData){ showMessage("Открой приложение через кнопку в Telegram-боте."); return; }
+  try { await showApp(await api("/api/me")); }
+  catch(e){
+    if(e.message.includes("приглаш")) showMessage(e.message);
+    else showMessage(e.message);
+  }
 }
-
-async function boot() {
-    if (!tg) {
-        message("Открой AFTERLIFE через Telegram.");
-        return;
-    }
-
-    if (!initData) {
-        message("Telegram не передал данные авторизации. Закрой приложение и открой его кнопкой бота.");
-        return;
-    }
-
-    try {
-        const data = await api("/api/me");
-        showApp(data);
-    } catch (error) {
-        if (error.message.includes("приглашения")) {
-            message("Введи код приглашения для входа.");
-        } else {
-            message(error.message);
-        }
-    }
-}
-
-$("enter").onclick = async () => {
-    try {
-        const data = await api("/api/enter", {
-            method: "POST",
-            body: JSON.stringify({
-                invite: $("invite").value.trim()
-            })
-        });
-
-        showApp(data);
-    } catch (error) {
-        message(error.message);
-    }
-};
-
-document.querySelectorAll("[data-tab]").forEach(button => {
-    button.onclick = () => {
-        document.querySelectorAll("[data-tab]").forEach(item => {
-            item.classList.toggle("active", item === button);
-        });
-
-        document.querySelectorAll(".view").forEach(view => {
-            view.hidden = true;
-        });
-
-        $("view-" + button.dataset.tab).hidden = false;
-
-        if (button.dataset.tab === "leaderboard") {
-            loadRanking();
-        }
-    };
+$("enter").addEventListener("click", async()=>{
+  try { await showApp(await api("/api/enter",{method:"POST",body:JSON.stringify({invite:$("invite").value})})); }
+  catch(e){ showMessage(e.message); }
 });
-
-document.querySelectorAll("[data-faction]").forEach(button => {
-    button.onclick = async () => {
-        try {
-            const data = await api("/api/faction", {
-                method: "POST",
-                body: JSON.stringify({
-                    faction: button.dataset.faction
-                })
-            });
-
-            player = data.player;
-            renderPlayer();
-        } catch (error) {
-            alert(error.message);
-        }
-    };
-});
-
-document.querySelectorAll("[data-mission]").forEach(button => {
-    button.onclick = async () => {
-        try {
-            const data = await api("/api/mission", {
-                method: "POST",
-                body: JSON.stringify({
-                    key: button.dataset.mission
-                })
-            });
-
-            player = data.player;
-            renderPlayer();
-
-            button.textContent = "ВЫПОЛНЕНО";
-            button.disabled = true;
-        } catch (error) {
-            alert(error.message);
-        }
-    };
-});
-
-async function loadRanking() {
-    try {
-        const data = await api("/api/leaderboard");
-
-        $("ranking").innerHTML =
-            data.players.map((item, index) =>
-                `<div class="rankrow">
-                    <span>${index + 1}. ${item.first_name || item.username || "PLAYER"} · ${item.faction || ""}</span>
-                    <b>${item.xp} XP</b>
-                </div>`
-            ).join("") || "Пока нет игроков";
-    } catch (error) {
-        $("ranking").textContent = error.message;
-    }
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===button));
+  document.querySelectorAll(".view").forEach(x=>{if(x.id.startsWith("view-")) x.hidden=true;});
+  $("view-"+button.dataset.tab).hidden=false;
+  if(button.dataset.tab==="leaderboard") loadRanking();
+}));
+document.querySelectorAll("[data-faction]").forEach(button=>button.addEventListener("click",async()=>{
+  try { const d=await api("/api/faction",{method:"POST",body:JSON.stringify({faction:button.dataset.faction})}); player=d.player; renderPlayer(); alert("Фракция выбрана: "+player.faction); }
+  catch(e){alert(e.message);}
+}));
+document.querySelectorAll("[data-mission]").forEach(button=>button.addEventListener("click",async()=>{
+  try { const d=await api("/api/mission",{method:"POST",body:JSON.stringify({key:button.dataset.mission})}); player=d.player; renderPlayer(); button.textContent="ГОТОВО"; button.disabled=true; }
+  catch(e){alert(e.message);}
+}));
+async function loadRanking(){
+  try { const d=await api("/api/leaderboard"); $("ranking").innerHTML=d.players.map((p,i)=>`<div class="rankrow"><span>${i+1}. ${escapeHtml(p.first_name||p.username||"PLAYER")} · ${escapeHtml(p.faction)}</span><b>${p.xp} XP</b></div>`).join("") || "Пока нет игроков."; }
+  catch(e){$("ranking").textContent=e.message;}
 }
-
-async function loadAdmin() {
-    try {
-        const data = await api("/api/admin");
-
-        $("adminStats").textContent =
-            `Игроков: ${data.players} · Приглашений: ${data.invites.length}`;
-    } catch (error) {
-        $("adminStats").textContent = error.message;
-    }
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadAdmin(){
+  try { const d=await api("/api/admin"); $("adminStats").textContent=`Игроков: ${d.players} · Кодовых приглашений: ${d.invites.length}`; }
+  catch(e){$("adminStats").textContent=e.message;}
 }
-
-$("makeInvite").onclick = async () => {
-    try {
-        const data = await api("/api/admin/invite", {
-            method: "POST",
-            body: JSON.stringify({
-                uses: 10
-            })
-        });
-
-        $("adminStats").textContent =
-            `Создан код ${data.code} · использований: ${data.uses}`;
-
-        $("newCode").value = "";
-    } catch (error) {
-        alert(error.message);
-    }
-};
-
+$("makeInvite").addEventListener("click",async()=>{
+  try { const d=await api("/api/admin/invite",{method:"POST",body:JSON.stringify({code:$("newCode").value,uses:10})}); $("adminStats").textContent=`Создан код ${d.code} · использований: ${d.uses}`; $("newCode").value=""; }
+  catch(e){alert(e.message);}
+});
 boot();
