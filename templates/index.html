@@ -1,32 +1,67 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#08070d"><title>AFTERLIFE</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#07070b">
+  <title>AFTERLIFE — SYSTEM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-<div class="ambient"></div>
-<header class="top"><div class="brand">AFTER<span>LIFE</span></div><div class="online"><i></i> SYSTEM ONLINE</div></header>
-<main>
-  <section id="gate" class="panel gate">
-    <div class="eyebrow">WELCOME TO THE OTHER SIDE</div><h1>ТВОЯ ЖИЗНЬ.<br><span>ТВОИ ПРАВИЛА.</span></h1>
-    <p class="muted">Мир начинается за пределами привычного.</p>
-    <label for="invite">КОД ПРИГЛАШЕНИЯ</label><input id="invite" placeholder="AFTERLIFE-••••••" autocomplete="off">
-    <button id="enter">ВОЙТИ В AFTERLIFE <b>↗</b></button><div id="message" class="message">Доступ только по приглашению</div>
-  </section>
-  <section id="app" hidden>
-    <div class="hero panel"><div class="eyebrow">IDENTITY CONFIRMED</div><div class="hero-line"><div><h1 id="playerName">PLAYER</h1><div class="muted" id="playerFaction">FACTION: VOID</div></div><div class="level">LVL <strong id="level">1</strong></div></div>
-      <div class="stats"><div><small>EXPERIENCE</small><b id="xp">0 XP</b></div><div><small>CREDITS</small><b id="coins">0 ◈</b></div></div><div class="progress"><i id="progress"></i></div>
-    </div>
-    <section id="view-home" class="view panel"><div class="eyebrow">YOUR AFTERLIFE</div><h2>Добро пожаловать домой.</h2><p class="muted">Собирай опыт, выбирай сторону и оставь свой след в новом мире.</p><div class="factions"><button class="faction" data-faction="VOID">VOID<small>Тишина и контроль</small></button><button class="faction" data-faction="REBORN">REBORN<small>Перерождение</small></button><button class="faction" data-faction="ECLIPSE">ECLIPSE<small>Сила перемен</small></button></div></section>
-    <section id="view-missions" class="view panel" hidden><div class="eyebrow">PROGRESSION</div><h2>Миссии</h2><div class="mission"><div><b>Первый сигнал</b><small>Подтверди своё присутствие · +50 XP</small></div><button data-mission="first_signal">ЗАБРАТЬ</button></div><div class="mission"><div><b>Тёмный путь</b><small>Сделай следующий шаг · +100 XP</small></div><button data-mission="dark_path">ЗАБРАТЬ</button></div><div class="mission"><div><b>Пробуждение</b><small>Начни новую историю · +150 XP</small></div><button data-mission="awakening">ЗАБРАТЬ</button></div></section>
-    <section id="view-leaderboard" class="view panel" hidden><div class="eyebrow">THE STRONGEST</div><h2>Рейтинг</h2><div id="ranking" class="ranking">Загрузка...</div></section>
-    <section id="view-profile" class="view panel" hidden><div class="eyebrow">CONTROL CENTER</div><h2>Профиль</h2><p class="muted" id="profileInfo"></p><div id="admin" hidden><h3>ADMIN CORE</h3><p class="muted">Панель владельца проекта</p><div id="adminStats"></div><input id="newCode" placeholder="НОВЫЙ КОД"><button id="makeInvite">СОЗДАТЬ ПРИГЛАШЕНИЕ</button></div></section>
-  </section>
-</main>
-<nav id="nav" hidden><button data-tab="home" class="active">⌂<small>Главная</small></button><button data-tab="missions">◇<small>Миссии</small></button><button data-tab="leaderboard">♜<small>Рейтинг</small></button><button data-tab="profile">◉<small>Профиль</small></button></nav>
+<div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+<div class="shell">
+  <header class="topbar"><div class="brand"><span class="brand-mark">✦</span> AFTERLIFE</div><div class="online"><i></i> SYSTEM ONLINE</div></header>
+  <main>
+    <section id="gate" class="gate">
+      <div class="eyebrow">WELCOME TO THE OTHER SIDE</div>
+      <div class="hero-title">YOUR LIFE.<br><span>YOUR RULES.</span></div>
+      <p class="intro">Мир начинается за пределами привычного.</p>
+      <div class="portal"><div class="portal-core">A</div><div class="portal-ring ring-a"></div><div class="portal-ring ring-b"></div><div class="portal-ring ring-c"></div></div>
+      <div class="panel invite-panel">
+        <label for="invite">КОД ПРИГЛАШЕНИЯ</label>
+        <input id="invite" autocomplete="off" placeholder="ВВЕДИ СВОЙ КОД" value="">
+        <button id="enter" class="primary">ВОЙТИ В AFTERLIFE <span>↗</span></button>
+        <p id="message" class="message">Доступ открыт только по приглашению.</p>
+      </div>
+    </section>
+
+    <section id="app" hidden>
+      <div class="welcome-row"><div><div class="eyebrow">IDENTITY VERIFIED</div><h1>WELCOME BACK<span class="accent">.</span></h1><p id="profileInfo" class="muted"></p></div><div class="status-orb">✦</div></div>
+      <div class="panel profile-card">
+        <div class="profile-head"><div><div class="eyebrow">YOUR IDENTITY</div><h2 id="playerName">PLAYER</h2><div id="playerFaction" class="faction-tag">FACTION: UNBOUND</div></div><div class="level-box"><small>LEVEL</small><strong id="level">1</strong></div></div>
+        <div class="stats"><div><small>EXPERIENCE</small><b id="xp">0 XP</b></div><div><small>CREDITS</small><b id="coins">100 ◈</b></div></div>
+        <div class="progress-track"><div id="progress" class="progress-fill"></div></div>
+      </div>
+      <nav id="nav" class="tabs"><button data-tab="world" class="active">МИР</button><button data-tab="factions">ФРАКЦИИ</button><button data-tab="missions">МИССИИ</button><button data-tab="leaderboard">РЕЙТИНГ</button></nav>
+      <section id="view-world" class="view">
+        <div class="section-heading"><span>01 / THE WORLD</span><h2>ТВОЯ ИСТОРИЯ<br>НАЧИНАЕТСЯ ЗДЕСЬ</h2></div>
+        <div class="feature-card"><div class="feature-label">UNKNOWN TERRITORY</div><h3>NO DESTINY.<br>ONLY CHOICE.</h3><p>Каждое решение меняет твой путь. Выбери сторону и создай собственную легенду.</p><div class="feature-symbol">✧</div></div>
+      </section>
+      <section id="view-factions" class="view" hidden>
+        <div class="section-heading"><span>02 / CHOOSE YOUR SIDE</span><h2>ТРИ ПУТИ.<br>ОДИН ВЫБОР.</h2></div>
+        <div class="factions">
+          <button class="faction-card void" data-faction="VOID"><span class="faction-icon">◈</span><b>VOID</b><small>СИЛА В ПУСТОТЕ</small><p>Для тех, кто не признаёт границ.</p></button>
+          <button class="faction-card reborn" data-faction="REBORN"><span class="faction-icon">✧</span><b>REBORN</b><small>НОВОЕ НАЧАЛО</small><p>Для тех, кто создаёт себя заново.</p></button>
+          <button class="faction-card eclipse" data-faction="ECLIPSE"><span class="faction-icon">☾</span><b>ECLIPSE</b><small>БАЛАНС ТЬМЫ И СВЕТА</small><p>Для тех, кто идёт между мирами.</p></button>
+        </div>
+      </section>
+      <section id="view-missions" class="view" hidden>
+        <div class="section-heading"><span>03 / PROTOCOLS</span><h2>ПЕРВЫЕ<br>ПРОТОКОЛЫ</h2></div>
+        <div class="mission-list">
+          <div class="mission"><div><small>+100 XP · +25 ◈</small><b>FIRST CONTACT</b><p>Начни свой путь в AFTERLIFE.</p></div><button data-mission="first_step">ВЫПОЛНИТЬ</button></div>
+          <div class="mission"><div><small>+100 XP · +25 ◈</small><b>CHOOSE YOUR SIDE</b><p>Выбери одну из трёх фракций.</p></div><button data-mission="choose_faction">ВЫПОЛНИТЬ</button></div>
+          <div class="mission"><div><small>+100 XP · +25 ◈</small><b>DAILY SIGNAL</b><p>Отправь первый сигнал системе.</p></div><button data-mission="daily_signal">ВЫПОЛНИТЬ</button></div>
+        </div>
+      </section>
+      <section id="view-leaderboard" class="view" hidden><div class="section-heading"><span>04 / THE ELITE</span><h2>РЕЙТИНГ<br>ИГРОКОВ</h2></div><div id="ranking" class="panel ranking">Загрузка...</div></section>
+      <section id="admin" class="view admin-panel" hidden><div class="section-heading"><span>ROOT ACCESS</span><h2>ADMIN<br>CONSOLE</h2></div><div class="panel"><p id="adminStats">Загрузка...</p><label for="newCode">НОВЫЙ КОД</label><input id="newCode" placeholder="Например, NIGHT-2026"><button id="makeInvite" class="primary">СОЗДАТЬ ПРИГЛАШЕНИЕ</button></div></section>
+    </section>
+  </main>
+  <footer><span>AFTERLIFE © 2026</span><span>BEYOND THE ORDINARY</span></footer>
+</div>
 <script src="/static/app.js"></script>
-</body></html>
-                                                                                                                                                                                                       
+</body>
+</html>
